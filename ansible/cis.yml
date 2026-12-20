@@ -1,0 +1,71 @@
+---
+- name: Assess RHEL 10 CIS Level 1 Server without remediation
+  hosts: all
+  become: true
+  gather_facts: false
+  vars:
+    profile: xccdf_org.ssgproject.content_profile_cis_server_l1
+    content: /usr/share/xml/scap/ssg/content/ssg-rhel10-ds.xml
+  tasks:
+    - name: Require explicit target and local report directory
+      ansible.builtin.assert:
+        that:
+          - ansible_play_hosts_all | length == 1
+          - expected_hostname is defined
+          - report_dir is defined
+          - report_dir is match('^/.+')
+    - name: Confirm the intended guest
+      ansible.builtin.command: hostname -s
+      register: guest
+      changed_when: false
+      failed_when: guest.stdout != expected_hostname
+
+    - name: Check scanner and security content packages
+      ansible.builtin.command: rpm -q openscap-scanner scap-security-guide
+      register: packages
+      changed_when: false
+
+    - name: Require the exact CIS Server Level 1 profile
+      ansible.builtin.command: "oscap info --profile {{ profile }} {{ content }}"
+      changed_when: false
+
+    - name: Create private scratch directory on guest
+      ansible.builtin.tempfile:
+        state: directory
+        prefix: rhel-cis-
+      register: scratch
+
+    - name: Collect the assessment
+      block:
+        - name: Evaluate policy without applying fixes
+          ansible.builtin.command:
+            argv:
+              - oscap
+              - xccdf
+              - eval
+              - --profile
+              - "{{ profile }}"
+              - --results
+              - "{{ scratch.path }}/results.xml"
+              - --report
+              - "{{ scratch.path }}/report.html"
+              - "{{ content }}"
+          register: scan
+          changed_when: false
+          failed_when: scan.rc not in [0, 2]
+          no_log: true
+
+        - name: Fetch reports into private controller directory
+          ansible.builtin.fetch:
+            src: "{{ scratch.path }}/{{ item }}"
+            dest: "{{ report_dir }}/{{ item }}"
+            flat: true
+            validate_checksum: true
+          loop:
+            - results.xml
+            - report.html
+      always:
+        - name: Remove only this scan's temporary guest files
+          ansible.builtin.file:
+            path: "{{ scratch.path }}"
+            state: absent
