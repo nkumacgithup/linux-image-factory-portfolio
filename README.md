@@ -2,6 +2,24 @@
 
 A hybrid RHEL 10 infrastructure portfolio. The lab builds QCOW2 and AMI images from a shared baseline, provisions guests with Terraform and uses OpenSCAP to assess CIS Level 1 Server controls.
 
+## Try a self-service request
+
+[Edit the sample request](self-service/provision-request.tfvars.json) ? [Follow the walkthrough](self-service/README.md) ? [Review the Terraform tests](self-service/request.tftest.hcl)
+
+A developer requests up to two RHEL 10 hosts through a pull request. The example accepts one AWS host and one Proxmox host. The developer chooses names and platforms. The platform team controls the image and management path.
+
+```mermaid
+flowchart LR
+  R[Edit request] --> P[Open pull request]
+  P --> V{Validate names and limits}
+  V -->|Invalid| R
+  V -->|Valid| T[Terraform preview and tests]
+  T --> M[Maintainer reviews changes]
+  M --> A[Merge records the request]
+```
+
+The public demo ends at a simulated preview. It has no provider credentials or deployment job. The separate private lab below demonstrates the live infrastructure lifecycle.
+
 ## How the private lab works
 
 ```mermaid
@@ -27,6 +45,7 @@ I used AI to develop automation, diagnose failures and design regression tests. 
 
 | Path | What to review |
 |---|---|
+| [self-service](self-service/) | Editable request, policy checks and a Terraform preview without cloud resources |
 | terraform/rhel | Protected full clone, explicit template identity and network checks |
 | terraform/aws | Opt-in EC2 guest, encrypted root disk, IMDSv2 and no public IPv4 address |
 | terraform/modules/aws-network | Standalone VPC module with separate route tables |

@@ -13,4 +13,21 @@ jobs:
           persist-credentials: false
       - run: python3 -I scripts/test-management.py
       - run: python3 -I scripts/test-fleet.py
+      - run: python3 -I self-service/validate.py
+      - run: python3 -I self-service/test_request.py
       - run: bash scripts/scan.sh
+  request-preview:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Test and preview the submitted request
+        run: |
+          docker run --rm --network none -e CHECKPOINT_DISABLE=1 -v "$PWD/self-service:/demo:ro" -w /demo --entrypoint /bin/sh hashicorp/terraform:1.12.2 -ec '
+            export TF_DATA_DIR=/tmp/tf
+            terraform init -backend=false
+            terraform test -var-file=provision-request.tfvars.json
+            terraform plan -input=false -var-file=provision-request.tfvars.json
+          '

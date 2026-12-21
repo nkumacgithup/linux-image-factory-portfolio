@@ -1,6 +1,21 @@
-# Standalone offline reporting example. No deployment identity.
-report-tests:
+# Example only. No deployment identity or apply job.
+stages: [validate, preview]
+
+validate:
+  stage: validate
   image: python:3.12-slim
   script:
+    - python3 -I self-service/validate.py
+    - python3 -I self-service/test_request.py
     - python3 -I scripts/test-management.py
     - python3 -I scripts/test-fleet.py
+
+request-preview:
+  stage: preview
+  image:
+    name: hashicorp/terraform:1.12.2
+    entrypoint: [""]
+  script:
+    - terraform -chdir=self-service init -backend=false
+    - terraform -chdir=self-service test -var-file=provision-request.tfvars.json
+    - terraform -chdir=self-service plan -input=false -var-file=provision-request.tfvars.json

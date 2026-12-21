@@ -46,3 +46,4 @@ aws-review.json
 *.csv
 *.bundle
 *.kdbx
+!self-service/provision-request.tfvars.json
